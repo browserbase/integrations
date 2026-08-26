@@ -1,6 +1,7 @@
 import 'dotenv/config';
 
 import Browserbase from '@browserbasehq/sdk';
+import { AMAZON_ORDERS_URL } from './amazon.js';
 import {
   applyGlobalProperties,
   askBox,
@@ -18,12 +19,28 @@ const browserbase = new Browserbase({
 async function runAgent() {
   const { runId } = await browserbase.agents.runs.create({
     agentId: process.env.BROWSERBASE_AGENT_ID as string,
-    task: `Visit https://www.pge.com/myaccount using the authenticated browser session, open Billing & Payment History, and click "View Bill PDF" exactly once for the latest bill. Finish after clicking it; the application will verify the download separately.`,
+    task: `Go directly to ${AMAZON_ORDERS_URL}
+You are already logged in via the saved browser session.
+If you see a sign-in page, OTP, CAPTCHA, or "unusual activity", stop immediately and return status AUTH_EXPIRED. Do not type credentials.
+Otherwise open the most recent order, click Invoice / print invoice, and download it.
+Finish after the download starts. Do not confirm the file on disk.`,
+    resultSchema: {
+      type: 'object',
+      properties: {
+        status: {
+          type: 'string',
+          enum: ['DOWNLOADED', 'AUTH_EXPIRED'],
+        },
+      },
+      required: ['status'],
+    },
     browserSettings: {
       context: {
         id: process.env.BROWSERBASE_CONTEXT_ID as string,
         persist: true,
       },
+      proxies: true,
+      verified: true,
     },
   });
 
@@ -41,6 +58,11 @@ async function runAgent() {
       if (run.status !== 'COMPLETED') {
         throw new Error(`Browserbase Agent run ended with ${run.status}.`);
       }
+      if (runResultStatus(run.result) === 'AUTH_EXPIRED') {
+        throw new Error(
+          'Amazon session expired. Re-run `pnpm setup-context`, log in via Live View, and replace BROWSERBASE_CONTEXT_ID.'
+        );
+      }
       if (!run.sessionId) {
         throw new Error('Browserbase Agent run did not return a session ID.');
       }
@@ -52,9 +74,17 @@ async function runAgent() {
   }
 }
 
+function runResultStatus(result: unknown): string | undefined {
+  if (!result || typeof result !== 'object' || !('status' in result)) {
+    return undefined;
+  }
+
+  return typeof result.status === 'string' ? result.status : undefined;
+}
+
 async function main() {
   console.log(
-    'Starting private PG&E bill intake with Browserbase Agent + Box AI...'
+    'Starting Amazon invoice intake with Browserbase Agent + Box AI...'
   );
   const run = await runAgent();
   const file = await getAgentDownload(run.sessionId as string);
@@ -73,15 +103,15 @@ async function main() {
     browserbaseContextId: process.env.BROWSERBASE_CONTEXT_ID,
     browserbaseRunId: run.runId,
     browserbaseSessionId: run.sessionId,
-    sourceUrl: process.env.PGE_PORTAL_URL,
+    sourceUrl: AMAZON_ORDERS_URL,
   });
 
   console.log('\n=== Box AI Q&A ===');
   console.log('Completed; the answer is stored privately in Box metadata.');
 
-  console.log('\n=== Public-safe utility bill metadata ===');
+  console.log('\n=== Public-safe invoice metadata ===');
   console.log(JSON.stringify(extraction.answer, null, 2));
-  console.log('\nPrivate bill uploaded to Box and metadata applied.');
+  console.log('\nPrivate invoice uploaded to Box and metadata applied.');
 }
 
 main().catch((error: unknown) => {

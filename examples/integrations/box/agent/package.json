@@ -7,7 +7,9 @@
     "build": "tsc",
     "setup-context": "tsx src/context.ts",
     "create-agent": "tsx src/agent.ts",
-    "start": "tsx src/index.ts"
+    "portal": "tsx src/portal-server.ts",
+    "start": "tsx src/index.ts",
+    "dev": "tsx src/index.ts"
   },
   "dependencies": {
     "@browserbasehq/sdk": "^2.16.0",

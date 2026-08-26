@@ -71,7 +71,7 @@ export async function getAgentDownload(
         download.filename.toLowerCase().endsWith('.pdf')
     );
     if (bill) {
-      console.log('Private bill downloaded from the Agent session.');
+      console.log('Invoice downloaded from the Agent session.');
       return getDownload(bill);
     }
 
@@ -80,6 +80,6 @@ export async function getAgentDownload(
   }
 
   throw new Error(
-    'Browserbase did not sync a PDF from the Agent session within 60 seconds.'
+    'Browserbase did not sync an invoice PDF from the Agent session within 60 seconds.'
   );
 }

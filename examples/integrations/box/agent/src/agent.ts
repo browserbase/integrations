@@ -1,6 +1,7 @@
 import 'dotenv/config';
 
 import Browserbase from '@browserbasehq/sdk';
+import { AMAZON_ORDERS_URL } from './amazon.js';
 
 const browserbase = new Browserbase({
   apiKey: process.env.BROWSERBASE_API_KEY,
@@ -8,12 +9,16 @@ const browserbase = new Browserbase({
 
 async function main() {
   const agent = await browserbase.agents.create({
-    name: 'PG&E utility bill gatherer for Box',
-    systemPrompt: `Download the latest PG&E bill requested in each run.
+    name: 'Amazon invoice gatherer for Box',
+    systemPrompt: `Download the latest Amazon invoice.
 
-The browser session already contains the user's authenticated state. Open the PG&E account dashboard, find Billing & Payment History, select the newest available bill, and click "View Bill PDF" exactly once. The bill must be a real browser download attached to the Browserbase session so it can be retrieved with the Downloads API. Do not use web search, a Fetch API, a shell download, copied page text, or a public replacement.
+The browser session already contains the user's authenticated Amazon state.
+Open ${AMAZON_ORDERS_URL}, open the newest order, and download Invoice exactly once.
+The invoice must be a real browser download attached to the Browserbase session so it can be retrieved with the Downloads API.
 
-If the site shows a login screen, stop and report that the saved context needs to be refreshed. Otherwise, finish after clicking the download link. Do not try to inspect the local filesystem, determine the downloaded filename, or independently confirm the download; the application verifies it through the Browserbase Downloads API. Never return or describe the customer name, service address, account number, or payment details.`,
+If you see a sign-in page, OTP, CAPTCHA, or unusual-activity challenge, stop and return status AUTH_EXPIRED.
+Do not type credentials. Do not create an account. Do not use search, fetch, or shell downloads.
+Do not inspect the local filesystem or confirm the filename; the application verifies the download through the Browserbase Downloads API.`,
   });
 
   console.log(`Created Browserbase Agent: ${agent.agentId}`);
