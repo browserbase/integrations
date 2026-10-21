@@ -6,6 +6,7 @@
   "scripts": {
     "build": "tsc",
     "setup-context": "tsx src/context.ts",
+    "update-context": "tsx src/context.ts update",
     "create-agent": "tsx src/agent.ts",
     "start": "tsx src/index.ts"
   },

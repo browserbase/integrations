@@ -8,27 +8,69 @@ const browserbase = new Browserbase({
   apiKey: process.env.BROWSERBASE_API_KEY,
 });
 
+type ContextTarget =
+  | { mode: 'create' }
+  | { mode: 'update'; id: string };
+
+function parseArgs(argv: string[]): ContextTarget {
+  const args = argv.filter(arg => arg !== '--');
+  const updateIndex = args.findIndex(
+    arg => arg === 'update' || arg === '--update' || arg === '-u'
+  );
+
+  if (updateIndex === -1) {
+    if (args.length === 0) {
+      return { mode: 'create' };
+    }
+
+    throw new Error(
+      'Unknown argument. Create with `pnpm setup-context`, or update with `pnpm setup-context update`.'
+    );
+  }
+
+  const id = args[updateIndex + 1] ?? process.env.BROWSERBASE_CONTEXT_ID;
+  if (!id) {
+    throw new Error(
+      'No context to update. Pass an ID (`pnpm setup-context update <id>`) or set BROWSERBASE_CONTEXT_ID.'
+    );
+  }
+
+  return { mode: 'update', id };
+}
+
+async function resolveContext(target: ContextTarget): Promise<string> {
+  if (target.mode === 'create') {
+    const context = await browserbase.contexts.create();
+    console.log(`Created Browserbase Context: ${context.id}`);
+    return context.id;
+  }
+
+  await browserbase.contexts.retrieve(target.id);
+  console.log(`Updating Browserbase Context: ${target.id}`);
+  return target.id;
+}
+
 async function main() {
-  const context = await browserbase.contexts.create();
+  const contextId = await resolveContext(parseArgs(process.argv.slice(2)));
   const session = await browserbase.sessions.create({
     browserSettings: {
-      context: { id: context.id, persist: true },
+      context: { id: contextId, persist: true },
+      verified: true,
       logSession: false,
       recordSession: false,
     },
+    proxies: true,
     keepAlive: true,
-    timeout: 900,
   });
   const liveView = await browserbase.sessions.debug(session.id);
 
-  console.log(`Created Browserbase Context: ${context.id}`);
   console.log(`Open Live View: ${liveView.debuggerFullscreenUrl}`);
-  console.log(`Navigate to: ${process.env.PGE_PORTAL_URL}`);
+  console.log(`Navigate to: https://www.pge.com/myaccount`);
   console.log('Log in normally, including any MFA steps.');
 
   const prompt = createInterface({ input: stdin, output: stdout });
   await prompt.question(
-    'Once the PG&E account dashboard is accessible, press Enter to save the login...'
+    'Once pge is accessible, press Enter to save the login...'
   );
   prompt.close();
 
@@ -49,7 +91,7 @@ async function main() {
 
   await new Promise(resolve => setTimeout(resolve, 5_000));
   console.log('Login saved to the Browserbase Context.');
-  console.log(`Set BROWSERBASE_CONTEXT_ID=${context.id} in .env`);
+  console.log(`BROWSERBASE_CONTEXT_ID=${contextId}`);
 }
 
 main().catch((error: unknown) => {
